@@ -34,16 +34,18 @@ end
 
 function run_update --argument-names repo script default_branch
     set -q argv[3]; or set default_branch main
-    command env EUPDATE_TEST_REPO="$repo" EUPDATE_TEST_DEFAULT_BRANCH="$default_branch" fish --no-config --command '
+    command env EUPDATE_TEST_DEFAULT_BRANCH="$default_branch" fish --no-config --command '
+        set -g test_repos $argv[2..]
         function ghq-repos
-            printf "%s\n" "$EUPDATE_TEST_REPO"
+            printf "%s\n" $test_repos
         end
         function git-default-branch
             test "$EUPDATE_TEST_DEFAULT_BRANCH" = unreachable; and return 128
+            test "$EUPDATE_TEST_DEFAULT_BRANCH" = interrupted; and return 130
             printf "%s\n" "$EUPDATE_TEST_DEFAULT_BRANCH"
         end
         source "$argv[1]"
-    ' "$script" >"$fixture/output" 2>&1
+    ' "$script" "$repo" $argv[4..] >"$fixture/output" 2>&1
 end
 
 function expect_unchanged --argument-names name script default_branch
@@ -64,7 +66,7 @@ printf 'old\n' >"$fixture/origin/content.txt"
 command jj -R "$fixture/origin" describe -m initial >/dev/null; or exit
 command jj -R "$fixture/origin" bookmark set main -r @ >/dev/null; or exit
 
-for name in clean dirty untracked described bookmarked local-work main-ahead untracked-main missing-main child other-workspace shared merge failed-fetch older stale
+for name in clean dirty untracked described bookmarked local-work main-ahead untracked-main missing-main child other-workspace shared merge failed-fetch after-failure older stale
     command jj git clone --colocate -b main "$fixture/origin" "$fixture/$name" >/dev/null; or exit
     command jj -R "$fixture/$name" bookmark track main@origin >/dev/null; or exit
 end
@@ -130,6 +132,24 @@ if run_update "$fixture/failed-fetch" "$script"
     exit 1
 end
 assert_equal (revision "$fixture/failed-fetch" @) "$failed_before" 'fetch failure keeps its working copy'
+set -g passed (math $passed + 1)
+
+command jj git init --colocate "$fixture/local-only" >/dev/null; or exit
+expect_unchanged local-only "$script" unreachable
+assert_equal (command grep -c 'skipped: no Git remotes configured' "$fixture/output") 1 'local-only repository skips remote HEAD lookup successfully'
+
+run_update "$fixture/local-only" "$script" main "$fixture/failed-fetch" "$fixture/after-failure"
+set -l failure_code $status
+assert_equal "$failure_code" 1 'repository failures fail the completed step'
+assert_equal (command grep -c 'sync_repository .*failed-fetch' "$fixture/output") 1 'aggregate failure identifies the failing repository'
+assert_equal (revision "$fixture/after-failure" @-) "$latest" 'repository after a failed fetch moves to latest main'
+assert_equal (command cat "$fixture/after-failure/content.txt") new 'repository after failure receives updated files'
+set -g passed (math $passed + 1)
+
+run_update "$fixture/clean" "$script" interrupted "$fixture/after-failure"
+set -l interrupted_code $status
+assert_equal "$interrupted_code" 130 'interruption preserves its exit code'
+assert_equal (command grep -c '^=== .*after-failure' "$fixture/output") 0 'interruption stops the loop'
 set -g passed (math $passed + 1)
 
 command jj git clone --colocate -b main "$fixture/origin" "$fixture/conflicted-main" >/dev/null; or exit

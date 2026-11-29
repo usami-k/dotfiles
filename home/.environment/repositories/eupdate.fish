@@ -1,5 +1,7 @@
 #!/usr/bin/env fish
 
+source (dirname (status filename))/../functions.fish; or exit
+
 function remote_default_commit --argument-names name
     command jj log --no-pager --color=never --no-graph -r "tracked_remote_bookmarks(exact:'$name', exact:'origin')" -T 'commit_id ++ "\n"'
 end
@@ -80,6 +82,21 @@ function update_jj_repository
     end
 end
 
+function sync_repository --argument-names repo
+    set -l remotes (command git -C "$repo" remote); or return
+    if not set -q remotes[1]
+        echo 'repositories: skipped: no Git remotes configured'
+        return 0
+    end
+
+    if test -d .jj
+        update_jj_repository
+    else
+        echo 'Git repository without jj'
+        command git fetch --prune
+    end
+end
+
 if not type --query ghq-repos; or not type --query git-default-branch
     echo 'Skip ghq'
     exit 0
@@ -89,18 +106,15 @@ set -g repositories_needing_attention
 set -l repos (ghq-repos); or exit
 for repo in $repos
     echo "===" $repo
-    pushd "$repo"; or exit
-    if test -d .jj
-        update_jj_repository; or exit
-    else
-        echo 'Git repository without jj'
-        command git fetch --prune; or exit
-    end
+    eupdate_run pushd "$repo"; or continue
+    eupdate_run sync_repository "$repo"
     popd; or exit
 end
 
 if test (count $repositories_needing_attention) -gt 0
     echo 'repositories: working copies need attention:' >&2
     printf '  %s\n' $repositories_needing_attention >&2
-    exit 1
+    set eupdate_exit_code 1
 end
+
+exit $eupdate_exit_code
