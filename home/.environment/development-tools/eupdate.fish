@@ -1,6 +1,7 @@
 #!/usr/bin/env fish
 
 source (dirname (status filename))/../functions.fish; or exit
+source (path dirname (path resolve (status filename)))/safe-chain-rewrites.fish; or exit
 
 if type --query gh
     eupdate_run gh extension upgrade --all
@@ -41,6 +42,7 @@ function cleanup_installer --on-event fish_exit
 end
 eupdate_run curl -fsSL -o "$installer" https://github.com/AikidoSec/safe-chain/releases/latest/download/install-safe-chain.sh
 and eupdate_run sh "$installer"
+eupdate_run eupdate_restore_safe_chain_rewrites "$HOME/.homesick/repos/dotfiles"
 eupdate_run command rm -f -- "$installer"
 if type --query --no-function npm
     eupdate_run npm safe-chain-verify
