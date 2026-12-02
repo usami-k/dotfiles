@@ -1,7 +1,22 @@
 #!/usr/bin/env fish
+set -l state_home $HOME/.local/state
+if set -q XDG_STATE_HOME; and test -n "$XDG_STATE_HOME"
+    set state_home $XDG_STATE_HOME
+end
+set -l work_dir $state_home/eupdate/logs
 set -l log_dir $HOME/Documents/workplace/logs/eupdate
-mkdir -p $log_dir
-set -l log $log_dir/(date +%Y%m%d_%H%M%S).log
-echo $log > $log_dir/latest
+mkdir -p $work_dir $log_dir; or exit
+set -l name (date +%Y%m%d_%H%M%S).log
+set -l work_log $work_dir/$name
+set -l log $log_dir/$name
+echo $work_log >$log_dir/latest
 echo "log=$log"
-script -q -F $log $HOME/.environment/eupdate.fish $argv
+script -q -F $work_log $HOME/.environment/eupdate.fish $argv
+set -l code $status
+if command cp $work_log $log; and cmp -s $work_log $log
+    echo $log >$log_dir/latest
+    command rm $work_log
+else
+    echo "eupdate: failed to copy the log; it remains at $work_log" >&2
+end
+exit $code
