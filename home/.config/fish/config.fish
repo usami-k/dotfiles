@@ -43,8 +43,11 @@ fish_add_path --path --move $HOME/.ghcup/bin
 fish_add_path --path --move $HOME/.cargo/bin
 
 # java
-set --global --export JAVA_HOME "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-fish_add_path --path --move "$JAVA_HOME/bin"
+set --local android_studio_jdk "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+if test -d $android_studio_jdk
+    set --global --export JAVA_HOME $android_studio_jdk
+    fish_add_path --path --move "$JAVA_HOME/bin"
+end
 
 # android
 set --global --export ANDROID_HOME $HOME/Library/Android/sdk
