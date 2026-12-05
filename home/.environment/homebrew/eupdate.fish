@@ -10,10 +10,12 @@ if type --query brew
         eupdate_run brew upgrade --cask --greedy-auto-updates --no-ask
     end
 
+    # 依存だけの formula も含めて揃えてから bundle を実行する。
+    # bundle 内の個別更新では共有ライブラリの他の利用側が古いまま残り、cargo などが起動できなくなる。
+    eupdate_run brew upgrade --formula --no-ask
+
     eupdate_run brew bundle --global dump --force --no-go
     and eupdate_run brew bundle --global install
-
-    eupdate_run brew upgrade --formula --no-ask
 
     eupdate_run brew doctor
 else
