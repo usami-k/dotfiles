@@ -97,7 +97,7 @@ cd $original_dir
 # Keep outstanding reviews visible after the other steps' output.
 set -l review_script $current_dir/homeshick/review.py
 if test -f $review_script; and type --query homeshick
-    if not uv run --offline --no-project --no-cache --python /usr/bin/python3 $review_script status --summary
+    if not uv run --offline --no-project --no-cache --python /usr/bin/python3 $review_script status --actionable --summary
         set --append failed_steps castle-review
         if test $run_exit_code -eq 0
             set run_result partial

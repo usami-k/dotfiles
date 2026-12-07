@@ -31,6 +31,6 @@ end
 
 # Display review obligations even when pull found no incoming commits.
 # Printing and successful synchronization never acknowledge a review.
-eupdate_run uv run --offline --no-project --no-cache --python /usr/bin/python3 (dirname (status filename))/review.py status
+eupdate_run uv run --offline --no-project --no-cache --python /usr/bin/python3 (dirname (status filename))/review.py status --actionable
 
 exit $eupdate_exit_code

@@ -93,6 +93,50 @@ class CastleReview(unittest.TestCase):
         self.assertEqual(self.state()["runtime"][0]["status"], "verified")
         self.cli("verify", "example", item["id"], "--evidence", "duplicate", ok=False)
 
+    def test_decisions_preserve_legacy_records_and_keep_only_active_items_actionable(self):
+        self.initialize()
+        target = self.add_commit("runtime changes")
+        self.review(self.base, target, "--awaiting", "Required", "--awaiting", "Routine use",
+                    "--awaiting", "Old implementation", "--awaiting", "No further action")
+        old = self.state()
+        old["version"] = 1
+        self.state_file().write_text(json.dumps(old))
+        required, routine, superseded, closed = [item["id"] for item in old["runtime"]]
+        self.cli("resolve", "example", routine, "--as", "deferred", "--reason", "At next regular use")
+        self.cli("resolve", "example", superseded, "--as", "superseded", "--reason", f"Covered by {required}")
+        self.cli("resolve", "example", closed, "--as", "closed", "--reason", "Local evidence sufficient")
+        self.cli("verify", "example", closed, "--evidence", "Cannot overwrite decision", ok=False)
+        self.cli("resolve", "example", routine, "--as", "deferred", "--reason", "Duplicate", ok=False)
+        actionable = self.cli("status", "--actionable", "--summary")
+        self.assertIn(required, actionable)
+        for item in (routine, superseded, closed):
+            self.assertNotIn(item, actionable)
+        self.assertIn("At next regular use", self.cli("status"))
+        history = self.cli("status", "--history")
+        for reason in ("Covered by", "Local evidence sufficient", "At next regular use"):
+            self.assertIn(reason, history)
+        self.cli("verify", "example", routine, "--evidence", "Observed at next regular use")
+        self.cli("verify", "example", required, "--evidence", "Observed on next full run")
+        self.assertEqual(self.cli("status", "--actionable", "--summary"), "")
+        history = self.cli("status", "--history")
+        self.assertIn("At next regular use", history)
+        self.assertIn("Observed at next regular use", history)
+        new = self.state()
+        self.assertEqual(new["reviewed"], old["reviewed"])
+        self.assertEqual(new["reviews"], old["reviews"])
+        for before, after in zip(old["runtime"], new["runtime"]):
+            for field in before.keys() - {"status"}:
+                self.assertEqual(after[field], before[field])
+
+    def test_review_can_record_completed_work_with_a_routine_follow_up(self):
+        self.initialize()
+        target = self.add_commit("optional check")
+        self.review(self.base, target, "--verified", "Tested the local paths",
+                    "--follow-up", "Check the device next time it is connected")
+        self.assertEqual(self.cli("status", "--actionable", "--summary"), "")
+        self.assertIn("runtime_deferred=1", self.cli("status"))
+        self.assertIn("Tested the local paths", self.cli("status", "--history"))
+
     def test_snapshot_review_keeps_newer_commit_unreviewed(self):
         self.initialize()
         snapshot = self.add_commit("snapshot")
@@ -180,6 +224,9 @@ class CastleReview(unittest.TestCase):
 
     def test_eupdate_noop_prints_pending_and_final_summary_without_ack(self):
         self.initialize()
+        reviewed = self.add_commit("reviewed update")
+        self.review(self.base, reviewed, "--awaiting", "Required after a full run",
+                    "--follow-up", "Routine hardware check")
         target = self.add_commit("pending update")
         self.git("update-ref", "refs/remotes/origin/main", target)
         environment = self.home / ".environment"
@@ -198,7 +245,9 @@ class CastleReview(unittest.TestCase):
             result = subprocess.run([shutil.which("fish"), "--no-config", str(environment / "eupdate.fish"), "light"],
                                     env=self.env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(result.stdout.count("content_pending=1 runtime_pending=0"), 2)
+            self.assertEqual(result.stdout.count("content_pending=1 runtime_pending=1"), 2)
+            self.assertIn("Required after a full run", result.stdout)
+            self.assertNotIn("Routine hardware check", result.stdout)
             self.assertIn("### RUN END mode=light result=success", result.stdout)
         self.assertEqual(self.state_file().read_bytes(), before)
         self.state_file().write_text("corrupt")
