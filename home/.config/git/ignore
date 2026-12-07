@@ -36,3 +36,9 @@ Temporary Items
 # End of https://www.toptal.com/developers/gitignore/api/macOS
 
 **/.claude/settings.local.json
+
+# mise personal overrides
+mise.local.toml
+.mise.local.toml
+mise.*.local.toml
+.mise.*.local.toml
