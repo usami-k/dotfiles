@@ -123,7 +123,6 @@ forbid_call 'ghq list'
 run_case development-tools 'gh extension upgrade --all' 1 1
 require_call 'ghcup gc --unset --tmpdirs'
 require_call 'uv safe-chain-verify'
-run_case development-tools 'cargo install-update --all' 1 1
 for tool in ghc cabal hls stack
     run_case development-tools "ghcup install $tool --set" 1 1
     for attempted in ghc cabal hls stack
@@ -134,6 +133,8 @@ for tool in ghc cabal hls stack
 end
 run_case development-tools '' 0 0
 require_call 'ghcup gc --unset --tmpdirs'
+# Cargo packages are installed and upgraded by brew bundle from the Brewfile.
+forbid_call 'cargo install-update --all'
 run_case development-tools 'ghcup gc --unset --tmpdirs' 1 1
 require_call 'uv safe-chain-verify'
 for code in 130 143

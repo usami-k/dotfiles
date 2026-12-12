@@ -9,12 +9,6 @@ else
     echo 'Skip gh'
 end
 
-if type --query cargo-install-update
-    eupdate_run cargo install-update --all
-else
-    echo 'Skip cargo-install-update'
-end
-
 if type --query ghcup
     set -l ghcup_failed 0
     for tool in ghc cabal hls stack
