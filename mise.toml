@@ -42,3 +42,8 @@ run = "fish --no-config tests/homeshick-links.fish home/.environment/homeshick/e
 description = "Test reverting the safe-chain setup rewrite of shell config with temporary local repositories"
 dir = "{{config_root}}"
 run = "fish --no-config tests/safe-chain-rewrites.fish home/.environment/development-tools/safe-chain-rewrites.fish"
+
+[tasks."test:eupdate-log-archive"]
+description = "Test that the archived eupdate log drops only Homebrew download redraws and keeps the recording compressed"
+dir = "{{config_root}}"
+run = "fish --no-config tests/eupdate-log-archive.fish home/.local/bin/eupdate"

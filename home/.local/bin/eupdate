@@ -9,11 +9,33 @@ mkdir -p $work_dir $log_dir; or exit
 set -l name (date +%Y%m%d_%H%M%S).log
 set -l work_log $work_dir/$name
 set -l log $log_dir/$name
+set -l raw_log $log_dir/(string replace -r '\.log$' .raw.log.gz $name)
 echo $work_log >$log_dir/latest
 echo "log=$log"
 script -q -F $work_log $HOME/.environment/eupdate.fish $argv
 set -l code $status
-if command cp $work_log $log; and cmp -s $work_log $log
+
+# Homebrew redraws every in-flight download 20 times a second behind a blue
+# spinner, and reports each finished one again on its own ✔︎/✘ line. The
+# archived log drops those redraws; the untouched recording is kept beside it.
+function archive_without_download_progress --argument-names work_log log raw_log
+    set -l download_progress_frame '\r?\e\[34m\xe2[\xa0-\xa3][\x80-\xbf]\e\[0m (?:Cask|Formula|Bottle|JSON API|Resource|Patch) [^\r\n\e]*(?:\e\[K)?(?:\r?\n)?'
+    command gzip -9 -c $work_log >$raw_log
+    and command gzip -dc $raw_log | cmp -s - $work_log
+    and command perl -C0 -0777 -pe "s/$download_progress_frame//g" $work_log >$log
+    and test -s $log
+end
+
+function archive_verbatim --argument-names work_log log
+    command cp $work_log $log; and cmp -s $work_log $log
+end
+
+if archive_without_download_progress $work_log $log $raw_log
+    or begin
+        echo "eupdate: could not strip download progress; archiving the log as recorded" >&2
+        command rm -f $raw_log
+        archive_verbatim $work_log $log
+    end
     echo $log >$log_dir/latest
     command rm $work_log
 else
