@@ -1,8 +1,9 @@
 #!/bin/zsh -f
 # jj workspace の片付けを補助する。~/.config/jj/config.toml の alias から jj ws-status / jj ws-remove として呼ぶ。
 #
-# status: 登録済み workspace の状態と、~/workspaces/{owner}/{repo}/ にある未登録ディレクトリを並べる。判断はしない
-# remove: 消して失うものが無いと確かめられたときだけ、ディレクトリ削除と forget を続けて行う。
+# status: 登録済み workspace の状態と、~/workspaces/{owner}/{repo}/ にある未登録ディレクトリ、
+#         prunable な Git worktree 登録を並べる。判断はしない
+# remove: 消して失うものが無いと確かめられたときだけ、ディレクトリ削除・forget・Git worktree 登録の削除を続けて行う。
 #         確かめられなければ何もしない。条件を緩めるオプションは持たない
 #
 # usage: jj-ws status
@@ -57,6 +58,22 @@ untracked_not_in_canonical() {
   done
 }
 
+git_worktree_paths() {
+  local filter=${1-}
+  git -C $CANON worktree list --porcelain 2>/dev/null | awk -v filter=$filter '
+    /^worktree / { path = substr($0, 10) }
+    /^prunable/ { prunable = 1 }
+    /^$/ { if (filter != "prunable" || prunable) print path; prunable = 0 }
+  '
+}
+
+git_worktree_of() {
+  local wpath=$1 p
+  for p in ${(f)"$(git_worktree_paths)"}; do
+    [[ ${p:A} == $wpath ]] && { print -r -- $p; return }
+  done
+}
+
 cmd_status() {
   local name wpath dir wc in_trunk unpushed parent
   {
@@ -87,6 +104,12 @@ cmd_status() {
   if (( $#orphans )); then
     print "\n未登録のディレクトリ (forget 済みで残ったものなど。jj ws-remove の対象外なので中身を確かめて手で消す):"
     print -rl -- "  "${^orphans}
+  fi
+
+  local -a prunable=(${(f)"$(git_worktree_paths prunable)"})
+  if (( $#prunable )); then
+    print "\nprunable な Git worktree 登録 (ディレクトリが無い。git -C $CANON worktree prune -v で消せる):"
+    print -rl -- "  "${^prunable}
   fi
 }
 
@@ -127,15 +150,22 @@ cmd_remove() {
     exit 1
   fi
 
+  local git_wt=$(git_worktree_of $wpath)
+
   if (( dry_run )); then
     print "ok: $name は消しても失うものが無い (-n なので消していない)"
+    [[ -z $git_wt ]] || print "    Git worktree の登録 ($git_wt) も消す"
     return
   fi
   if (( has_dir )); then
     rm -rf -- $wpath || die "$wpath の削除に失敗した。forget はしていない"
   fi
   jjc workspace forget $name || die "forget に失敗した。ディレクトリは消えている"
-  print "removed: $name${wpath:+ ($wpath)}"
+  if [[ -n $git_wt ]]; then
+    git -C $CANON worktree remove --force $git_wt \
+      || die "Git worktree の登録 ($git_wt) を消せなかった。ディレクトリ削除と forget は済んでいる"
+  fi
+  print "removed: $name${wpath:+ ($wpath)}${git_wt:+ (Git worktree の登録も)}"
 }
 
 CANON=$(canonical_root) || die "jj の workspace の中で実行する"
