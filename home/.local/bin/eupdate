@@ -17,12 +17,14 @@ set -l code $status
 
 # Homebrew redraws every in-flight download 20 times a second behind a blue
 # spinner, and reports each finished one again on its own ✔︎/✘ line. The
-# archived log drops those redraws; the untouched recording is kept beside it.
+# archived log drops those redraws, with the synchronized-update wrapper when
+# nothing else was drawn in it; the untouched recording is kept beside it.
 function archive_without_download_progress --argument-names work_log log raw_log
-    set -l download_progress_frame '\r?\e\[34m\xe2[\xa0-\xa3][\x80-\xbf]\e\[0m (?:Cask|Formula|Bottle|JSON API|Resource|Patch) [^\r\n\e]*(?:\e\[K)?(?:\r?\n)?'
+    set -l progress_row '\r?\e\[34m\xe2[\xa0-\xa3][\x80-\xbf]\e\[0m (?:Cask|Formula|Bottle|JSON API|Resource|Patch) [^\r\n\e]*(?:\e\[K)?(?:\r?\n)?'
+    set -l progress_only_redraw "\e\[\?2026h(?:$progress_row)+\e\[\d+[FG]\e\[\?2026l"
     command gzip -9 -c $work_log >$raw_log
     and command gzip -dc $raw_log | cmp -s - $work_log
-    and command perl -C0 -0777 -pe "s/$download_progress_frame//g" $work_log >$log
+    and command perl -C0 -0777 -pe "s/$progress_only_redraw|$progress_row//g" $work_log >$log
     and test -s $log
 end
 

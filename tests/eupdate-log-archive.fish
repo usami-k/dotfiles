@@ -17,11 +17,15 @@ command mkdir -p "$test_home/.environment" "$fixture/bin" "$fixture/failing-perl
 # output that must survive: finished-download lines, another tool's spinner,
 # a prompt and ordinary step output. Entries use printf %b escapes. A blue
 # spinner in front of an unknown kind of item is kept, and text written on the
-# same row right after a frame's cursor controls is kept.
+# same row right after a frame's cursor controls is kept. So are a wrapper that
+# also reports a finished download, one that holds no progress at all, and one
+# cut short by an interrupt.
 set -g spinner_frames \
     '\r\e[34m⠋\e[0m Cask example (1.0)          ##      Downloading   1.4MB/ 28.0MB\e[K\n' \
     '\r\e[34m⠙\e[0m Bottle Manifest tool (2.0)                  Downloading   8.2KB/-------\e[K' \
     '\e[K\e[34m⠹\e[0m JSON API packages.arm64_tahoe.jws.json      Downloading  15.2MB/-------\r\n'
+# A redraw in its synchronized-update wrapper goes away as a whole.
+set -g wrapped_redraw '\e[?2026h\r\e[34m⠋\e[0m Cask one (1.0)  Downloading   1.4MB/ 28.0MB\e[K\r\n\r\e[34m⠋\e[0m Cask two (2.0)  Downloading   1.0MB/  2.0MB\e[K\e[1F\e[?2026l'
 set -g kept_lines \
     '\r\e[32m✔︎\e[0m Cask example (1.0)          Downloaded  28.0MB/ 28.0MB\e[K\n' \
     '\e[1F\e[?2026lsame-row output after a frame\n' \
@@ -29,7 +33,12 @@ set -g kept_lines \
     '\r\e[34m⠋\e[0m Unknown item (1.0)  Downloading   1.0MB/  2.0MB\e[K\n' \
     '\e[1G\e[0K⠋ other-tool spinner\n' \
     'Password:\n' \
-    '### STEP END homebrew success\n'
+    '### STEP END homebrew success\n' \
+    '\e[?2026h\r\e[32m✔︎\e[0m Cask one (1.0)  Downloaded  28.0MB/ 28.0MB\e[K\r\n\e[K' \
+    '\e[0G\e[?2026l' \
+    '\e[?2026h\e[0G\e[?2026l' \
+    '\e[?2026h' \
+    '^C\e[?2026l\n'
 printf '%s\n' "#!$fish_bin --no-config" \
     'printf "%b" $argv' \
     'exit 3' >"$test_home/.environment/eupdate.fish"
@@ -41,7 +50,8 @@ printf '%s\n' "#!$fish_bin --no-config" \
     '$argv[4..] (cat $TEST_RECORDING) >$log' >"$fixture/bin/script"
 printf '%s\n' '#!/bin/sh' 'exit 1' >"$fixture/failing-perl/perl"
 command chmod +x "$fixture/bin/script" "$fixture/failing-perl/perl"; or exit 1
-printf '%s\n' $spinner_frames[1] $kept_lines[1] $spinner_frames[2] $kept_lines[2] $spinner_frames[3] $kept_lines[3..] >"$fixture/recording"
+printf '%s\n' $spinner_frames[1] $kept_lines[1] $spinner_frames[2] $kept_lines[2] $spinner_frames[3] $kept_lines[3..7] \
+    $wrapped_redraw $wrapped_redraw $kept_lines[8] $spinner_frames[2] $kept_lines[9..11] $spinner_frames[2] $kept_lines[12] >"$fixture/recording"
 
 function fail
     echo "FAIL: $argv" >&2
