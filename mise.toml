@@ -47,3 +47,8 @@ run = "fish --no-config tests/safe-chain-rewrites.fish home/.environment/develop
 description = "Test that the archived eupdate log drops only Homebrew download redraws and keeps the recording compressed"
 dir = "{{config_root}}"
 run = "fish --no-config tests/eupdate-log-archive.fish home/.local/bin/eupdate"
+
+[tasks."test:eupdate-auth-watch"]
+description = "Test that a sudo waiting for authentication is reported once and long installers are not, with a stand-in sudo"
+dir = "{{config_root}}"
+run = "fish --no-config tests/eupdate-auth-watch.fish home/.environment/auth-watch.fish home/.local/bin/eupdate"

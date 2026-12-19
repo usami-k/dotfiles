@@ -12,8 +12,20 @@ set -l log $log_dir/$name
 set -l raw_log $log_dir/(string replace -r '\.log$' .raw.log.gz $name)
 echo $work_log >$log_dir/latest
 echo "log=$log"
+
+set -l auth_wait_notifier $HOME/.config/eupdate/notify-auth-wait
+set -l auth_watch_pid
+if test -x $auth_wait_notifier
+    $HOME/.environment/auth-watch.fish $fish_pid $auth_wait_notifier </dev/null >/dev/null 2>&1 &
+    set auth_watch_pid $last_pid
+end
+
 script -q -F $work_log $HOME/.environment/eupdate.fish $argv
 set -l code $status
+
+if test -n "$auth_watch_pid"
+    kill $auth_watch_pid 2>/dev/null
+end
 
 # Homebrew redraws every in-flight download 20 times a second behind a blue
 # spinner, and reports each finished one again on its own ✔︎/✘ line. The
