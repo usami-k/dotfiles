@@ -15,12 +15,14 @@ function local_default_commit --argument-names name
     '
 end
 
+function written_on_default_tip --argument-names name parent
+    set -l operation (command jj evolog --no-pager --color=never --no-graph -n 1 -r @ -T 'operation.id() ++ "\n"'); or return
+    command jj --at-op "$operation" --ignore-working-copy log --no-pager --color=never --no-graph \
+        -r "$parent & (bookmarks(exact:'$name') | remote_bookmarks(exact:'$name', exact:'origin'))" -T 'commit_id ++ "\n"'
+end
+
 function update_jj_repository
     set -l name (git-default-branch); or return
-    set -l before
-    if test -n "$name"
-        set before (local_default_commit $name); or return
-    end
 
     command jj git fetch --no-pager; or return
 
@@ -59,12 +61,12 @@ function update_jj_repository
         echo "repositories: working copy is already based on $name"
         return 0
     end
-    if test "$before" = "$after"
-        echo "repositories: skipped working copy update: $name did not move in this fetch"
-        return 0
+    set -l on_tip
+    if test "$parent" != none
+        set on_tip (written_on_default_tip $name $parent); or return
     end
-    if test "$parent" != "$before"
-        echo "repositories: skipped working copy update: working copy was not on the previous $name"
+    if test (count $on_tip) -eq 0
+        echo "repositories: skipped working copy update: working copy was not written on the tip of $name"
         return 0
     end
     if test "$activity" != idle

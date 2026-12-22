@@ -66,7 +66,7 @@ printf 'old\n' >"$fixture/origin/content.txt"
 command jj -R "$fixture/origin" describe -m initial >/dev/null; or exit
 command jj -R "$fixture/origin" bookmark set main -r @ >/dev/null; or exit
 
-for name in clean dirty untracked described bookmarked local-work main-ahead untracked-main missing-main child other-workspace shared merge failed-fetch after-failure older stale
+for name in clean dirty untracked described bookmarked local-work main-ahead untracked-main missing-main child other-workspace shared merge failed-fetch after-failure older stale fetched-elsewhere
     command jj git clone --colocate -b main "$fixture/origin" "$fixture/$name" >/dev/null; or exit
     command jj -R "$fixture/$name" bookmark track main@origin >/dev/null; or exit
 end
@@ -109,6 +109,15 @@ assert_equal (revision "$fixture/clean" @-) "$latest" 'clean working copy moves 
 assert_equal (command cat "$fixture/clean/content.txt") new 'updated files reach working copy'
 set -g passed (math $passed + 1)
 expect_unchanged clean "$script"
+
+command jj -R "$fixture/fetched-elsewhere" git fetch >/dev/null 2>&1; or exit
+run_update "$fixture/fetched-elsewhere" "$script"
+or begin
+    command cat "$fixture/output" >&2
+    exit 1
+end
+assert_equal (revision "$fixture/fetched-elsewhere" @-) "$latest" 'working copy left behind by another fetch moves to latest main'
+set -g passed (math $passed + 1)
 
 for name in dirty untracked described bookmarked local-work main-ahead untracked-main missing-main child shared merge older
     expect_unchanged "$name" "$script"
