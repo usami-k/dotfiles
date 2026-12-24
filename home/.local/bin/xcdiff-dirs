@@ -1,0 +1,34 @@
+#!/bin/zsh -f
+# 変更前後の2つのディレクトリから .xcodeproj を探し、xcdiff で設定項目の単位の差分を出す。
+# jj diff --tool xcdiff と git difftool -d -t xcdiff から呼ぶ。
+#
+# usage: xcdiff-dirs <left-dir> <right-dir>
+
+die() { print -u2 "error: $*"; exit 1 }
+
+[[ $# -eq 2 ]] || die "usage: xcdiff-dirs <left-dir> <right-dir>"
+[[ -d $1 && -d $2 ]] || die "ディレクトリを2つ渡す（git では git difftool -d -t xcdiff）"
+left=${1:A} right=${2:A}
+
+projects=(
+  $left/**/*.xcodeproj/project.pbxproj(DN:h)
+  $right/**/*.xcodeproj/project.pbxproj(DN:h)
+)
+projects=(${${projects#$left/}#$right/})
+projects=(${(ou)projects})
+(( $#projects )) || { print ".xcodeproj の変更はない"; exit 0 }
+
+failed=0
+for project in $projects; do
+  print "== $project"
+  if [[ ! -e $left/$project ]]; then
+    print "追加"
+  elif [[ ! -e $right/$project ]]; then
+    print "削除"
+  else
+    xcdiff -p1 $left/$project -p2 $right/$project -d -v
+    code=$?
+    (( code == 0 || code == 2 )) || failed=1
+  fi
+done
+exit $failed

@@ -7,6 +7,10 @@ backend = "gpg"
 [signing.backends.gpg]
 program = "/opt/homebrew/bin/gpg"
 
+[merge-tools.xcdiff]
+program = "xcdiff-dirs"
+diff-args = ["$left", "$right"]
+
 [revset-aliases]
 "immutable_heads()" = "builtin_immutable_heads() | remote_bookmarks()"
 
